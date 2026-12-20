@@ -1,6 +1,6 @@
 [build-system]
-requires = ["setuptools"]
-build-backend = "setuptools.build_meta"
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
 
 [project]
 authors = [{ "name" = "Tom Carrick", "email" = "tom@carrick.eu" }]
@@ -12,7 +12,6 @@ classifiers = [
     "Framework :: Django :: 5.1",
     "Framework :: Django :: 5.2",
     "Intended Audience :: Developers",
-    "License :: OSI Approved :: MIT License",
     "Operating System :: OS Independent",
     "Programming Language :: Python :: 3 :: Only",
     "Programming Language :: Python :: 3.10",
@@ -25,7 +24,8 @@ classifiers = [
 dependencies = ["django"]
 description = "Simple SEO & meta tag management for Django"
 keywords = ["django", "seo", "meta"]
-license = { "file" = "LICENSE" }
+license = "MIT"
+license-files = ["LICENSE"]
 name = "django-snakeoil"
 requires-python = ">=3.10"
 readme = "README.rst"
@@ -36,20 +36,77 @@ Documentation = "https://django-snakeoil.readthedocs.io/en/latest/"
 Homepage = "https://github.com/knyghty/django-snakeoil"
 Repository = "https://github.com/knyghty/django-snakeoil"
 
+[dependency-groups]
+dev = [
+    "coverage[toml]",
+    "django-stubs",
+    "jinja2",
+    "pillow",
+    "prek",
+    "pytest",
+    "pytest-django",
+    "ty",
+]
+docs = ["sphinx", "sphinx-rtd-theme", "sphinxcontrib-spelling"]
+
 [tool.coverage.run]
 branch = true
+relative_files = true
 source = ["snakeoil"]
 
-[tool.mypy]
-files = ["snakeoil"]
-plugins = ["mypy_django_plugin.main"]
-strict = true
+[tool.hatch.build.targets.sdist]
+only-include = ["docs", "snakeoil"]
 
-[tool.django-stubs]
-django_settings_module = "tests.settings"
+[tool.hatch.build.targets.wheel]
+packages = ["snakeoil"]
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "tests.settings"
+testpaths = ["tests"]
+
+[tool.ruff]
+target-version = "py310"
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "UP"]
+select = [
+    "A",
+    "ANN",
+    "B",
+    "BLE",
+    "C4",
+    "DJ",
+    "DTZ",
+    "E",
+    "EM",
+    "ERA",
+    "F",
+    "FLY",
+    "FURB",
+    "G",
+    "I",
+    "ISC",
+    "LOG",
+    "N",
+    "PERF",
+    "PIE",
+    "PL",
+    "PT",
+    "PTH",
+    "RET",
+    "RUF",
+    "S",
+    "SIM",
+    "T20",
+    "TC",
+    "TRY",
+    "UP",
+    "W",
+]
+ignore = ["RUF012"]
+
+[tool.ruff.lint.per-file-ignores]
+"docs/conf.py" = ["A001"]
+"tests/*" = ["ANN401", "PT009", "S101", "S105", "S106", "S107", "S701"]
 
 [tool.ruff.lint.isort]
 force-single-line = true

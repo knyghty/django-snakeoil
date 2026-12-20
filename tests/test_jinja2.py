@@ -4,7 +4,7 @@ from snakeoil.models import SEOPath
 
 
 class MetaTemplateTagTestCase(TestCase):
-    def test_jinja2(self):
+    def test_jinja2(self) -> None:
         SEOPath.objects.create(
             path="/jinja2/",
             meta_tags={

@@ -21,10 +21,11 @@ def _get_meta_tags_from_context(
 ) -> tuple[models.Model | None, types.MetaTagLanguageList]:
     flat_context = context.flatten()
     for obj in flat_context.values():
+        get_absolute_url = getattr(obj, "get_absolute_url", None)
         if (
             isinstance(obj, models.Model)
-            and hasattr(obj, "get_absolute_url")
-            and obj.get_absolute_url() == path
+            and callable(get_absolute_url)
+            and get_absolute_url() == path
         ):
             return (obj, getattr(obj, "meta_tags", {}))
     return (None, {})
@@ -61,9 +62,7 @@ def _collate_meta_tags(
         if language not in collated_tags:
             collated_tags[language] = tags
             continue
-        collated_tags[language] = _override_tags(
-            collated_tags[language], meta_tags[language]
-        )
+        collated_tags[language] = _override_tags(collated_tags[language], tags)
     return collated_tags
 
 
@@ -93,13 +92,13 @@ def _get_image_dimensions(
     obj: models.Model, field_file: ImageFieldFile
 ) -> tuple[str, str]:
     field = field_file.field
-    if field.width_field:  # type: ignore
-        width = getattr(obj, field.width_field, field_file.width)  # type: ignore
+    if field.width_field:
+        width = getattr(obj, field.width_field, field_file.width)
     else:
         width = field_file.width
 
-    if field.height_field:  # type: ignore
-        height = getattr(obj, field.height_field, field_file.height)  # type: ignore
+    if field.height_field:
+        height = getattr(obj, field.height_field, field_file.height)
     else:
         height = field_file.height
     return (str(width), str(height))
@@ -175,7 +174,7 @@ def get_meta_tags(
     """
     try:
         if obj is not None:
-            found_tags = obj.meta_tags  # type: ignore
+            found_tags = getattr(obj, "meta_tags", {})
         else:
             request_path = context["request"].path
             obj, found_tags = _get_meta_tags_from_context(context, request_path)
@@ -188,7 +187,8 @@ def get_meta_tags(
         collated_tags = _collate_meta_tags(found_tags, collated_tags)
         language_tags = _get_meta_tags_for_language(collated_tags)
         meta_tags = _parse_meta_tags(language_tags, request=context["request"], obj=obj)
-        return {"meta_tags": meta_tags}
     except Exception:
         logger.exception("Failed fetching meta tags")
         return {"meta_tags": []}
+    else:
+        return {"meta_tags": meta_tags}

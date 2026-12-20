@@ -1,51 +1,52 @@
 name: CI
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - main
   pull_request:
-    branches:
-      - main
+    branches: ["main"]
+  push:
+    branches: ["main"]
   release:
     types:
       - published
 
+permissions:
+  contents: read
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
-
-env:
-  UV_SYSTEM_PYTHON: 1
 
 jobs:
   lint:
     runs-on: ubuntu-latest
     steps:
       - name: Check out code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Run prek
-        uses: j178/prek-action@v3.1.2
+        uses: j178/prek-action@ffc18817213fd6a7359ef0c4a8f3bcbc1590bee2 # v3.1.2
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          cache-dependency-glob: uv.lock
+          enable-cache: true
+      - name: Check types
+        run: uv run --frozen ty check
 
   docs:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/setup-python@v7
+      - name: Check out code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          python-version: "3.14"
-      - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v7
-        with:
+          cache-dependency-glob: uv.lock
           enable-cache: true
-      - run: |
-          uv pip install -e .
-          uv pip install sphinx sphinx-rtd-theme sphinxcontrib-spelling
-      - run: |
-          cd docs
-          sphinx-build -b spelling -n -d _build/doctrees . _build/spelling
+      - name: Check spelling
+        working-directory: docs
+        run: uv run --frozen --group docs sphinx-build -b spelling -n -d _build/doctrees . _build/spelling
 
   SQLite:
-    needs: [docs]
     runs-on: ubuntu-latest
     strategy:
       matrix:
@@ -60,22 +61,33 @@ jobs:
             python-version: "3.14"
     steps:
       - name: Set up Python ${{ matrix.python-version }}
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: ${{ matrix.python-version }}
-      - run: sudo apt-get update && sudo apt-get install libmemcached-dev
-      - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v7
+      - name: Check out code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
+          cache-dependency-glob: uv.lock
           enable-cache: true
-      - run: |
-          uv pip install -e .
-          uv pip install jinja2 pillow
-          uv pip install django~=${{ matrix.django-version }}.0
-      - run: python runtests.py
+      - name: Install dependencies
+        run: |
+          uv sync --frozen --python ${{ matrix.python-version }}
+          uv pip install --python .venv django~=${{ matrix.django-version }}.0
+      - name: Run tests
+        env:
+          COVERAGE_FILE: .coverage.sqlite-${{ matrix.python-version }}-${{ matrix.django-version }}
+        run: uv run --no-sync python -m coverage run -m pytest
+      - name: Upload coverage data
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-sqlite-${{ matrix.python-version }}-${{ matrix.django-version }}
+          path: .coverage.*
+          include-hidden-files: true
+          if-no-files-found: error
 
   PostgreSQL:
-    needs: [docs]
     runs-on: ubuntu-latest
     strategy:
       matrix:
@@ -103,24 +115,35 @@ jobs:
           --health-retries 5
     steps:
       - name: Set up Python ${{ matrix.python-version }}
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: ${{ matrix.python-version }}
-      - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v7
+      - name: Check out code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
+          cache-dependency-glob: uv.lock
           enable-cache: true
-      - run: |
-          uv pip install -e .
-          uv pip install jinja2 pillow psycopg
-          uv pip install django~=${{ matrix.django-version }}
-      - run: python runtests.py
+      - name: Install dependencies
+        run: |
+          uv sync --frozen --python ${{ matrix.python-version }}
+          uv pip install --python .venv django~=${{ matrix.django-version }}.0 psycopg
+      - name: Run tests
         env:
+          COVERAGE_FILE: .coverage.postgres-${{ matrix.python-version }}-${{ matrix.django-version }}
           DB: postgres
           DB_PORT: ${{ job.services.postgres.ports[5432] }}
+        run: uv run --no-sync python -m coverage run -m pytest
+      - name: Upload coverage data
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-postgres-${{ matrix.python-version }}-${{ matrix.django-version }}
+          path: .coverage.*
+          include-hidden-files: true
+          if-no-files-found: error
 
   MySQL:
-    needs: [docs]
     runs-on: ubuntu-latest
     strategy:
       matrix:
@@ -147,25 +170,37 @@ jobs:
           MYSQL_ROOT_PASSWORD: snakeoil
     steps:
       - name: Set up Python ${{ matrix.python-version }}
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: ${{ matrix.python-version }}
-      - run: sudo apt-get update && sudo apt-get install libmysqlclient-dev
-      - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v7
+      - name: Install MySQL client library
+        run: sudo apt-get update && sudo apt-get install libmysqlclient-dev
+      - name: Check out code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
+          cache-dependency-glob: uv.lock
           enable-cache: true
-      - run: |
-          uv pip install -e .
-          uv pip install jinja2 pillow mysqlclient
-          uv pip install django~=${{ matrix.django-version }}
-      - run: python runtests.py
+      - name: Install dependencies
+        run: |
+          uv sync --frozen --python ${{ matrix.python-version }}
+          uv pip install --python .venv django~=${{ matrix.django-version }}.0 mysqlclient
+      - name: Run tests
         env:
+          COVERAGE_FILE: .coverage.mysql-${{ matrix.python-version }}-${{ matrix.django-version }}
           DB: mysql
           DB_PORT: ${{ job.services.mysql.ports['3306'] }}
+        run: uv run --no-sync python -m coverage run -m pytest
+      - name: Upload coverage data
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-mysql-${{ matrix.python-version }}-${{ matrix.django-version }}
+          path: .coverage.*
+          include-hidden-files: true
+          if-no-files-found: error
 
   MariaDB:
-    needs: [docs]
     runs-on: ubuntu-latest
     strategy:
       matrix:
@@ -192,53 +227,105 @@ jobs:
           MYSQL_ROOT_PASSWORD: snakeoil
     steps:
       - name: Set up Python ${{ matrix.python-version }}
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: ${{ matrix.python-version }}
-      - run: sudo apt-get update && sudo apt-get install libmariadb-dev
-      - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v7
+      - name: Install MariaDB client library
+        run: sudo apt-get update && sudo apt-get install libmariadb-dev
+      - name: Check out code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
+          cache-dependency-glob: uv.lock
           enable-cache: true
-      - run: |
-          uv pip install -e .
-          uv pip install jinja2 pillow mysqlclient
-          uv pip install django~=${{ matrix.django-version }}
-      - run: python runtests.py
+      - name: Install dependencies
+        run: |
+          uv sync --frozen --python ${{ matrix.python-version }}
+          uv pip install --python .venv django~=${{ matrix.django-version }}.0 mysqlclient
+      - name: Run tests
         env:
+          COVERAGE_FILE: .coverage.mariadb-${{ matrix.python-version }}-${{ matrix.django-version }}
           DB: mariadb
           DB_PORT: ${{ job.services.mariadb.ports['3306'] }}
+        run: uv run --no-sync python -m coverage run -m pytest
+      - name: Upload coverage data
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-mariadb-${{ matrix.python-version }}-${{ matrix.django-version }}
+          path: .coverage.*
+          include-hidden-files: true
+          if-no-files-found: error
+
+  coverage:
+    runs-on: ubuntu-latest
+    needs: [SQLite, PostgreSQL, MySQL, MariaDB]
+    steps:
+      - name: Check out code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          cache-dependency-glob: uv.lock
+          enable-cache: true
+      - name: Download coverage data
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: coverage-*
+          merge-multiple: true
+      - name: Combine coverage
+        run: |
+          uv run --frozen python -m coverage combine
+          uv run --frozen python -m coverage report --format=markdown >> "$GITHUB_STEP_SUMMARY"
+      - name: Check coverage
+        run: uv run --frozen python -m coverage report --show-missing --fail-under=100
 
   checks:
     if: always()
     runs-on: ubuntu-latest
-    needs: [lint, docs, SQLite, PostgreSQL, MySQL, MariaDB]
+    needs: [lint, docs, SQLite, PostgreSQL, MySQL, MariaDB, coverage]
     steps:
       - name: Check all jobs passed
         run: |
           [ "${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}" = "false" ]
 
-  release:
+  build:
     if: ${{ github.event_name == 'release' }}
     runs-on: ubuntu-latest
-    needs: [docs, SQLite, PostgreSQL, MySQL, MariaDB]
-    environment:
-      name: pypi
-      url: https://pypi.org/p/django-snakeoil
-    permissions:
-      id-token: write
+    needs: [checks]
     steps:
       - name: Set up Python
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: "3.14"
       - name: Check out code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Install uv
-        uses: astral-sh/setup-uv@v7
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          enable-cache: true
+          enable-cache: false
       - name: Build package
         run: uv build
+      - name: Upload package
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+
+  release:
+    runs-on: ubuntu-latest
+    needs: [build]
+    environment:
+      name: pypi
+      url: https://pypi.org/p/${{ github.event.repository.name }}
+    permissions:
+      id-token: write
+    steps:
+      - name: Download package
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist/
       - name: Publish package
-        uses: pypa/gh-action-pypi-publish@release/v1
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # release/v1

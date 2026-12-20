@@ -1,22 +1,20 @@
-from django.contrib.auth import get_user_model
+from django.contrib.auth.models import User
 from django.test import TestCase
 
 from snakeoil.models import SEOPath
 
 from .models import Article
 
-User = get_user_model()
-
 
 class SeoModelTestCase(TestCase):
     @classmethod
-    def setUpTestData(cls):
+    def setUpTestData(cls) -> None:
         cls.user = User.objects.create_user(username="tom")
         cls.article = Article.objects.create(
             author=cls.user, slug="an-article", title="A test article"
         )
 
-    def test_add_meta_tags_to_model(self):
+    def test_add_meta_tags_to_model(self) -> None:
         self.article.meta_tags = {
             "en": [
                 {
@@ -33,7 +31,7 @@ class SeoModelTestCase(TestCase):
         self.assertEqual(meta_tags["en"][0]["property"], "og:description")
         self.assertEqual(meta_tags["en"][0]["content"], "hello")
 
-    def test_add_seo_path(self):
+    def test_add_seo_path(self) -> None:
         seo_path = SEOPath.objects.create(
             path="/test-page/",
             meta_tags={"default": [{"name": "description", "content": "hello"}]},

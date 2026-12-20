@@ -1,10 +1,8 @@
-from django.contrib.auth import get_user_model
+from django.contrib.auth.models import User
 from django.db import models
 from django.urls import reverse
 
 from snakeoil.models import SEOModel
-
-User = get_user_model()
 
 
 class Article(SEOModel):
