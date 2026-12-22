@@ -1,12 +1,8 @@
-# Security Policy
+# Security
 
-## Supported Versions
+Report a vulnerability through GitHub's private form:
+https://github.com/knyghty/django-snakeoil/security/advisories/new
 
-Only the latest version is supported. This version supports all versions of Python and
-Django that are in support themselves.
+Only the maintainer sees the report. Do not open a public issue for it.
 
-## Reporting a Vulnerability
-
-If you find a security issue in this repo, please contact me directly at tom@carrick.eu
-
-I'll respond within a week and make sure it gets fixed and pushed out promptly.
+Fixes ship in the latest release only.
