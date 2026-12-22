@@ -1,4 +1,4 @@
-from django.contrib.auth.models import User
+from django.contrib.auth import get_user_model
 from django.test import TestCase
 
 from snakeoil.models import SEOPath
@@ -9,7 +9,7 @@ from .models import Article
 class SeoModelTestCase(TestCase):
     @classmethod
     def setUpTestData(cls) -> None:
-        cls.user = User.objects.create_user(username="tom")
+        cls.user = get_user_model().objects.create(username="tom")
         cls.article = Article.objects.create(
             author=cls.user, slug="an-article", title="A test article"
         )

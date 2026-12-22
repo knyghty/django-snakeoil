@@ -1,7 +1,7 @@
 import logging
 
 from django.conf import settings
-from django.contrib.auth.models import User
+from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.template import Context
 from django.test import RequestFactory
@@ -18,7 +18,7 @@ from .models import Article
 
 class MetaTemplateTagTestCase(TestCase):
     def setUp(self) -> None:
-        self.user = User.objects.create_user(
+        self.user = get_user_model().objects.create(
             username="tom", first_name="Tom", last_name="Carrick"
         )
         self.article = Article.objects.create(
