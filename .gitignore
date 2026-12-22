@@ -1,7 +1,8 @@
 __pycache__/
+.coverage
+.coverage.*
 dist/
-django_snakeoil.egg-info/
 docs/_build/
 tests/media/
 tests/test.sqlite3
-.coverage
+uv.lock

@@ -9,7 +9,7 @@ if db == "postgres":
         "default": {
             "ENGINE": "django.db.backends.postgresql",
             "HOST": "127.0.0.1",
-            "PORT": int(os.getenv("DB_PORT", 5432)),
+            "PORT": int(os.getenv("DB_PORT", "5432")),
             "NAME": "snakeoil",
             "USER": "snakeoil",
             "PASSWORD": "snakeoil",
@@ -20,7 +20,7 @@ elif db in {"mysql", "mariadb"}:
         "default": {
             "ENGINE": "django.db.backends.mysql",
             "HOST": "127.0.0.1",
-            "PORT": int(os.getenv("DB_PORT", 3306)),
+            "PORT": int(os.getenv("DB_PORT", "3306")),
             "USER": "root",
             "PASSWORD": "snakeoil",
             "TEST": {

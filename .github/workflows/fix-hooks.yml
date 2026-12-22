@@ -1,0 +1,65 @@
+name: Fix hooks
+
+on:
+  pull_request:
+    paths: [".pre-commit-config.yaml"]
+
+permissions: {}
+
+jobs:
+  fix:
+    if: github.event.pull_request.user.login == 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      changed: ${{ steps.diff.outputs.changed }}
+    steps:
+      - name: Check out code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Install prek
+        uses: j178/prek-action@ffc18817213fd6a7359ef0c4a8f3bcbc1590bee2 # v3.1.2
+        with:
+          install-only: true
+      - name: Run hooks
+        run: prek run --all-files || prek run --all-files || true
+      - name: Save the fixes
+        id: diff
+        run: |
+          git diff --binary > "$RUNNER_TEMP/fix.patch"
+          if [ -s "$RUNNER_TEMP/fix.patch" ]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Upload the fixes
+        if: steps.diff.outputs.changed == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fix
+          path: ${{ runner.temp }}/fix.patch
+
+  push:
+    needs: fix
+    if: needs.fix.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Check out code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.event.pull_request.head.ref }}
+          ssh-key: ${{ secrets.FIX_HOOKS_KEY }}
+      - name: Download the fixes
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: fix
+          path: ${{ runner.temp }}
+      - name: Push the fixes
+        run: |
+          git apply --exclude='.github/*' "$RUNNER_TEMP/fix.patch"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit --all --message "Apply hook fixes"
+          git push

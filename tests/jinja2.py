@@ -1,9 +1,12 @@
+from typing import Any
+from typing import cast
+
 from jinja2 import Environment
 
 from snakeoil.jinja2 import get_meta_tags
 
 
-def environment(**options):
+def environment(**options: Any) -> Environment:
     env = Environment(**options)
-    env.globals.update({"get_meta_tags": get_meta_tags})
+    cast("dict[str, object]", env.globals)["get_meta_tags"] = get_meta_tags
     return env

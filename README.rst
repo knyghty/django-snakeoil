@@ -26,7 +26,7 @@ object, you can use the model abstract base class:
 
     class Article(SEOModel):
         title = models.CharField(max_length=200)
-        author = models.ForeignKey(User, on_delete=models.CASCADE)
+        author = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
         main_image = models.Imagefield(blank=True, null=True)
 
         @property
