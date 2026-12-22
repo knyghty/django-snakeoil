@@ -5,3 +5,4 @@ dist/
 docs/_build/
 tests/media/
 tests/test.sqlite3
+uv.lock

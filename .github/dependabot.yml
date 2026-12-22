@@ -19,9 +19,3 @@ updates:
     groups:
       pre-commit:
         patterns: ["*"]
-  - package-ecosystem: "uv"
-    directory: "/"
-    schedule:
-      interval: "weekly"
-    cooldown:
-      default-days: 7
