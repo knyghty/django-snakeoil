@@ -1,5 +1,5 @@
 [build-system]
-requires = ["hatchling>=1.27"]
+requires = ["hatchling>=1.27", "hatch-vcs"]
 build-backend = "hatchling.build"
 
 [project]
@@ -23,13 +23,13 @@ classifiers = [
 ]
 dependencies = ["django"]
 description = "Simple SEO & meta tag management for Django"
+dynamic = ["version"]
 keywords = ["django", "seo", "meta"]
 license = "MIT"
 license-files = ["LICENSE"]
 name = "django-snakeoil"
 requires-python = ">=3.10"
 readme = "README.rst"
-version = "2.0"
 
 [project.urls]
 Documentation = "https://django-snakeoil.readthedocs.io/en/latest/"
@@ -59,6 +59,9 @@ only-include = ["docs", "snakeoil"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["snakeoil"]
+
+[tool.hatch.version]
+source = "vcs"
 
 [tool.pytest.ini_options]
 DJANGO_SETTINGS_MODULE = "tests.settings"
